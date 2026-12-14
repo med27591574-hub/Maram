@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مجمع مدارس بلوغ المرام</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1E6CB0">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box;font-family:system-ui,"Segoe UI",Tahoma,sans-serif}body{margin:0;background:#f1f5f9;color:#0f172a}
+header{background:#1E6CB0;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+header img{width:44px;height:44px;border-radius:12px;background:#fff}
+button{background:#1E6CB0;color:#fff;border:0;padding:10px 14px;border-radius:10px;cursor:pointer;margin:3px}
+button.g{background:#64748b}button.r{background:#dc2626}button.ok{background:#16a34a}
+.card{background:#fff;margin:12px;padding:14px;border-radius:14px;box-shadow:0 2px 10px #0001}
+input,select{padding:10px;border:1px solid #cbd5e1;border-radius:10px;width:100%;margin:4px 0}
+input[type=checkbox]{width:auto}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid #f1f5f9}
+.sc{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{border:1px solid #e2e8f0;padding:7px;text-align:center;font-size:14px}
+.b{padding:3px 8px;border-radius:20px;font-size:12px}.late{background:#fef9c3}.abs{background:#fee2e2}
+.hidden{display:none!important}.qrbox{display:inline-block;text-align:center;border:1px solid #ddd;padding:10px;margin:8px;border-radius:12px;break-inside:avoid}
+.note{font-size:12px;color:#64748b}@media(max-width:700px){.grid{grid-template-columns:1fr}}@media print{header,.noprint{display:none!important}}
+</style>
+</head>
+<body>
+<header><div style="display:flex;gap:8px;align-items:center"><img src="icon-192.png" alt=""><b>مجمع مدارس بلوغ المرام<br><small id="who" style="font-weight:normal"></small></b></div><button class="g hidden" id="outBtn" data-a="logout">خروج</button></header>
+
+<div id="cfg" class="card hidden"><h3>⚠️ لم تُضبط إعدادات Firebase</h3><p>افتح الملف <b>firebase-config.js</b> والصق إعدادات مشروعك فيه ثم أعد رفع الملفات.</p></div>
+
+<div id="auth" class="card hidden" style="max-width:440px;margin:20px auto;text-align:center">
+<h2>تسجيل الدخول</h2>
+<input id="aMail" type="email" placeholder="البريد الإلكتروني" autocomplete="username"><input id="aPass" type="password" placeholder="كلمة السر (6+ أحرف)" autocomplete="current-password">
+<input id="aName" class="hidden" placeholder="الاسم الكامل (للتسجيل الجديد)">
+<button data-a="login" style="width:100%">دخول</button>
+<button class="g" data-a="register">إنشاء حساب جديد</button><button class="g" data-a="reset">نسيت كلمة السر</button>
+<p class="note">الحساب الجديد يحتاج موافقة المدير العام قبل أن يعمل.</p></div>
+
+<div id="pending" class="card hidden" style="max-width:440px;margin:20px auto;text-align:center"><h2>⏳ حسابك بانتظار الموافقة</h2><p>اطلب من المدير العام تفعيل حسابك وتحديد دورك وفرعك، ثم أعد فتح التطبيق.</p><button data-a="reload">تحديث</button></div>
+
+<div id="app" class="hidden">
+<div class="card noprint" id="nav"></div>
+<div class="card noprint" id="brBar"><b>الفرع:</b> <select id="brSel" style="max-width:260px"></select></div>
+
+<div id="v_dash" class="card hidden"><h2>لوحة اليوم</h2><p id="dStats"></p><button class="ok noprint" data-a="showAbs">📲 غياب وتأخر الحصة الحالية (إشعار الأولياء)</button><div id="dAbs"></div><div class="grid"><div><h3>الأساتذة</h3><div id="dTeach"></div></div><div><h3>آخر المسحات</h3><div id="dLast"></div></div></div><h3>السجل</h3><div class="sc" id="dLogs"></div></div>
+
+<div id="v_branches" class="card hidden"><h2>الفروع</h2><div class="grid"><input id="bName" placeholder="اسم الفرع"><button data-a="addBranch">إضافة فرع</button></div><div id="bList"></div><h3>قاعدة التأخر</h3><div class="grid"><input id="lateM" type="number" min="0" max="60" value="10"><button data-a="saveLate">حفظ (دقائق بعد بداية الحصة)</button></div></div>
+
+<div id="v_users" class="card hidden"><h2>المستخدمون والصلاحيات</h2><p class="note">المسجّلون الجدد يظهرون بدور «بانتظار». عيّن الدور والفرع ثم فعّل الحساب. لا يمكن إزالة آخر مدير عام، وتغيير المديرين العامين يطلب كلمة سرك.</p><div class="sc" id="uList"></div></div>
+
+<div id="v_students" class="card hidden"><div class="noprint"><h2>التلاميذ</h2><div class="grid"><input id="sName" placeholder="اسم التلميذ"><input id="sCls" placeholder="القسم"><input id="sPhone" placeholder="هاتف الولي"><input id="sPar" placeholder="اسم الولي"></div><button data-a="addStudent">إضافة تلميذ</button><input id="sQ" placeholder="🔍 بحث بالاسم"></div><div id="sList" class="noprint"></div><button class="noprint" data-a="cardsS">توليد بطاقات التلاميذ</button><button class="noprint ok" onclick="window.print()">🖨️ طباعة</button><button class="noprint g" data-a="backup">💾 نسخة احتياطية للفرع</button><div id="sCards"></div></div>
+
+<div id="v_teachers" class="card hidden"><div id="tForm" class="noprint"><h2>الأساتذة (مشتركون بين الفروع)</h2><div class="grid"><input id="tName" placeholder="اسم الأستاذ"><input id="tSubj" placeholder="المادة"><input id="tPhone" placeholder="الهاتف"></div><div id="tBr"></div><button data-a="addTeacher">إضافة أستاذ</button></div><div id="tList" class="noprint"></div><button class="noprint" data-a="cardsT">توليد بطاقات الأساتذة</button><div id="tCards"></div></div>
+
+<div id="v_results" class="card hidden"><h2>النتائج والمعدلات (على 20)</h2>
+<div id="subForm" class="noprint"><div class="grid"><input id="subN" placeholder="مادة جديدة"><input id="subC" type="number" value="2" min="0.5" step="0.5"></div><button data-a="addSub">إضافة مادة</button></div><div id="subList" class="noprint"></div>
+<select id="gStu" class="noprint" onchange="this.dispatchEvent(new Event('gs',{bubbles:true}))"></select>
+<div class="grid noprint"><select id="gSub"></select><select id="gTerm"><option value="1">الفصل 1</option><option value="2">الفصل 2</option><option value="3">الفصل 3</option></select></div>
+<input id="gVal" class="noprint" type="number" min="0" max="20" step="0.25" placeholder="العلامة على 20"><button class="noprint" data-a="saveG">حفظ العلامة</button>
+<div id="gList" class="noprint"></div>
+<select id="rTerm" class="noprint"><option value="0">كل الفصول</option><option value="1">الفصل 1</option><option value="2">الفصل 2</option><option value="3">الفصل 3</option></select>
+<div class="grid noprint"><select id="rCls"></select><input id="rMon" type="month"></div><button class="noprint" data-a="attRep">📅 تقرير الحضور الشهري للقسم (Excel)</button>
+<div class="sc" id="rView"></div><button class="ok noprint" data-a="csv">⬇️ تصدير Excel</button></div>
+
+<div id="v_audit" class="card hidden"><h2>سجل التغييرات (آخر 50)</h2><div class="sc" id="aList"></div></div>
+
+<div id="v_scan" class="card hidden" style="text-align:center"><h2>📷 المسح</h2><p class="note">الحصة ساعتان: مسحة دخول ثم مسحة خروج. منع التكرار 5 دقائق.</p><div id="reader"></div><div id="scanOut" class="card"></div><button data-a="startScan">تشغيل الكاميرا</button><button class="r" data-a="stopScan">إيقاف</button><p class="note">إن انقطع الإنترنت تُحفظ المسحات على الهاتف وتُرسل عند عودة الاتصال.</p></div>
+</div>
+
+<script type="module">
+import {firebaseConfig as C} from './firebase-config.js';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+if(!C.apiKey||C.apiKey.startsWith('PASTE')){$('cfg').classList.remove('hidden')}
+else{
+const V='10.14.1',G='https://www.gstatic.com/firebasejs/'+V+'/';
+const [{initializeApp},A,F]=await Promise.all([import(G+'firebase-app.js'),import(G+'firebase-auth.js'),import(G+'firebase-firestore.js')]);
+const app=initializeApp(C),auth=A.getAuth(app);
+const db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
+const {collection,doc,getDoc,getDocs,setDoc,addDoc,updateDoc,deleteDoc,query,where,onSnapshot,orderBy,limit}=F;
+const pad=n=>String(n).padStart(2,'0'),dayKey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),tm=t=>new Date(t).toLocaleTimeString('ar');
+const uid=(p)=>p+'-'+[...crypto.getRandomValues(new Uint8Array(4))].map(x=>x.toString(36).padStart(2,'0')).join('').slice(0,6).toUpperCase();
+const pay=(id,n,i)=>['v1',id,n,i].map(x=>String(x==null?'':x).replace(/\|/g,'/')).join('|');
+const dlf=(n,t,ty)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:ty}));a.download=n;a.click()};
+const ROLES={pending:'بانتظار',super:'مدير عام',branch_admin:'مدير فرع',monitor:'مراقب'};
+const SESS=[{n:'الحصة 1',from:8,label:'08:00-10:00',to:10},{n:'الحصة 2',from:10,label:'10:00-12:00',to:12},{n:'الحصة 3',from:14,label:'14:00-16:00',to:16},{n:'الحصة 4',from:16,label:'16:00-18:00',to:18}];
+const curSession=()=>{const d=new Date(),h=d.getHours()+d.getMinutes()/60;return SESS.find(x=>h>=x.from&&h<x.to)||SESS.reduce((a,b)=>Math.abs(h-b.from)<Math.abs(h-a.from)?b:a)};
+let LATE=10,EXC=new Set(),me=null,BR=[],curB='',STU=[],TEA=[],USERS=[],LOGS=[],unsub=null,cur='';
+const views=['dash','branches','users','students','teachers','results','scan','audit'];
+const hide=ids=>ids.forEach(i=>$(i).classList.add('hidden')),showEl=i=>$(i).classList.remove('hidden');
+const audit=(a,t)=>addDoc(collection(db,'audit'),{by:me.uid,action:a,target:String(t),at:new Date().toISOString()}).catch(()=>{});
+const MSG=e=>({'auth/invalid-credential':'بيانات الدخول خاطئة','auth/email-already-in-use':'البريد مسجّل مسبقا','auth/weak-password':'كلمة السر ضعيفة','auth/too-many-requests':'محاولات كثيرة، انتظر قليلا','auth/invalid-email':'بريد غير صالح','permission-denied':'غير مسموح لك بهذا الإجراء'}[e.code]||('خطأ: '+(e.code||e.message)));
+
+/* الدخول */
+async function loadMe(u){
+ const s=await getDoc(doc(db,'users',u.uid));
+ if(!s.exists()||!s.data().active||s.data().role==='pending'){hide(['auth','app']);showEl('pending');showEl('outBtn');return}
+ me={uid:u.uid,email:u.email,...s.data()};$('who').textContent=(me.name||me.email)+' - '+ROLES[me.role];
+ hide(['auth','pending']);showEl('app');showEl('outBtn');
+ BR=(await getDocs(collection(db,'branches'))).docs.map(d=>({id:d.id,...d.data()}));
+ try{const c=await getDoc(doc(db,'config','settings'));if(c.exists())LATE=c.data().late}catch(e){}
+ const sel=$('brSel');sel.innerHTML=BR.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('');
+ if(me.role==='super'){curB=BR[0]?BR[0].id:''}else{curB=me.branchId;sel.value=curB;$('brBar').classList.add('hidden')}
+ const tabs=me.role==='super'?[['dash','لوحة اليوم'],['students','التلاميذ'],['teachers','الأساتذة'],['results','النتائج'],['branches','الفروع'],['users','المستخدمون'],['audit','السجل']]:me.role==='branch_admin'?[['dash','لوحة اليوم'],['students','التلاميذ'],['teachers','الأساتذة'],['results','النتائج'],['scan','مسح']]:[['scan','مسح']];
+ $('nav').innerHTML=tabs.map(t=>`<button data-a="go" data-i="${t[0]}">${t[1]}</button>`).join('');
+ go(tabs[0][0]);
+}
+A.onAuthStateChanged(auth,u=>{if(!u){me=null;hide(['app','pending','outBtn']);showEl('auth');$('who').textContent=''}else loadMe(u).catch(e=>alert(MSG(e)))});
+
+/* التنقل والبيانات */
+async function go(v){cur=v;hide(views.map(x=>'v_'+x));showEl('v_'+v);$('brBar').classList.toggle('hidden',me.role!=='super'||['branches','users','scan','audit'].includes(v));
+ if(v==='dash')watch();else if(unsub){unsub();unsub=null}
+ if(v==='students')await loadStu();if(v==='results'){await loadStu();await loadSub();await loadGrades()}if(v==='teachers')await loadTea();if(v==='branches')renderBr();if(v==='audit')await loadAudit();if(v==='users')await loadUsers();if(v==='dash')await loadTea()}
+$('brSel').onchange=e=>{curB=e.target.value;go(cur)};
+function watch(){if(unsub)unsub();if(!curB)return;unsub=onSnapshot(query(collection(db,'logs'),where('branchId','==',curB),where('day','==',dayKey(new Date()))),s=>{LOGS=s.docs.map(d=>d.data());renderDash()},e=>alert(MSG(e)))}
+function renderDash(){setTimeout(renderAbs,0);
+ const pres=new Set(LOGS.filter(l=>l.role==='تلميذ'&&l.type==='IN').map(l=>l.pid)).size;
+ $('dStats').textContent='التلاميذ الحاضرون اليوم: '+pres+' | المتأخرون: '+LOGS.filter(l=>l.late).length;
+ $('dTeach').innerHTML=TEA.filter(t=>(t.branches||[]).includes(curB)).map(t=>{const l=LOGS.filter(x=>x.pid===t.id);return `<div>${esc(t.name)} - ${l.length?l.map(x=>(x.type==='IN'?'دخول ':'خروج ')+tm(x.time)).join(' | '):'<span class="b abs">لم يمسح</span>'}</div>`}).join('')||'لا أساتذة';
+ const s=[...LOGS].sort((a,b)=>b.time.localeCompare(a.time));
+ $('dLast').innerHTML=s.slice(0,12).map(l=>`<div>${esc(l.name)} - ${esc(l.session)} - ${l.type==='IN'?'دخول':'خروج'} - ${tm(l.time)}</div>`).join('')||'لا مسحات';
+ $('dLogs').innerHTML=`<table><tr><th>الاسم</th><th>الحصة</th><th>النوع</th><th>الوقت</th><th></th></tr>${s.map(l=>`<tr><td>${esc(l.name)}</td><td>${esc(l.session)}</td><td>${l.type==='IN'?'دخول':'خروج'}</td><td>${tm(l.time)}</td><td>${l.late?'<span class="b late">متأخر</span>':''}</td></tr>`).join('')}</table>`}
+async function loadStu(){STU=(await getDocs(query(collection(db,'students'),where('branchId','==',curB)))).docs.map(d=>({id:d.id,...d.data()}));renderStu()}
+function renderStu(){const q=$('sQ').value.trim(),f=STU.filter(s=>!q||s.name.includes(q));
+ $('sList').innerHTML='<p class="note">عدد التلاميذ: '+STU.length+' / 1000</p>'+(f.slice(0,300).map(s=>`<div class="row"><span><b>${esc(s.name)}</b> - ${esc(s.cls)} ${s.phone?'📞 '+esc(s.phone):''}</span><span><button class="g" data-a="editS" data-i="${esc(s.id)}">تعديل</button><button class="r" data-a="delS" data-i="${esc(s.id)}">حذف</button></span></div>`).join('')||'لا تلاميذ')}
+$('sQ').oninput=renderStu;
+async function loadTea(){const q=me.role==='super'?collection(db,'teachers'):query(collection(db,'teachers'),where('branches','array-contains',curB));TEA=(await getDocs(q)).docs.map(d=>({id:d.id,...d.data()}));
+ $('tForm').classList.toggle('hidden',me.role!=='super');$('tBr').innerHTML=BR.map(b=>`<label><input type="checkbox" value="${esc(b.id)}"> ${esc(b.name)}</label> `).join('');
+ $('tList').innerHTML=TEA.map(t=>`<div class="row"><span><b>${esc(t.name)}</b> - ${esc(t.subj)} <small>(${(t.branches||[]).map(id=>esc((BR.find(b=>b.id===id)||{}).name||id)).join('، ')})</small></span>${me.role==='super'?`<span><button class="g" data-a="editT" data-i="${esc(t.id)}">تعديل</button><button class="r" data-a="delT" data-i="${esc(t.id)}">حذف</button></span>`:''}</div>`).join('')||'لا أساتذة';if(cur==='dash')renderDash()}
+let SUB=[{name:'الرياضيات',coef:4},{name:'الفرنسية',coef:3},{name:'العربية',coef:3},{name:'العلوم',coef:2}],GR=[],showA=false;
+async function loadSub(){try{const s=await getDoc(doc(db,'config','subjects'));if(s.exists())SUB=s.data().list}catch(e){}}
+async function loadGrades(){GR=(await getDocs(query(collection(db,'grades'),where('branchId','==',curB)))).docs.map(d=>({id:d.id,...d.data()}));renderRes()}
+function avg(sid,t){let a=0,c=0;GR.forEach(g=>{if(g.sid===sid&&(!t||g.term===t)){const s=SUB.find(x=>x.name===g.sub),k=s?s.coef:1;a+=g.grade*k;c+=k}});return c?a/c:null}
+const mention=a=>a===null?'-':a>=16?'ممتاز':a>=14?'جيد جدا':a>=12?'جيد':a>=10?'مقبول':'يحتاج تحسين';
+const rank=()=>STU.map(s=>({s,a:avg(s.id,+$('rTerm').value)})).sort((x,y)=>(y.a===null?-1:y.a)-(x.a===null?-1:x.a));
+function renderRes(){const v=$('gStu').value;$('gStu').innerHTML=STU.map(s=>`<option value="${esc(s.id)}">${esc(s.name)} - ${esc(s.cls)}</option>`).join('');if(v)$('gStu').value=v;
+ $('gSub').innerHTML=SUB.map(s=>`<option>${esc(s.name)}</option>`).join('');$('subForm').classList.toggle('hidden',me.role!=='super');{const cl=[...new Set(STU.map(x=>x.cls))].sort(),v2=$('rCls').value;$('rCls').innerHTML=cl.map(c=>`<option>${esc(c)}</option>`).join('');if(v2)$('rCls').value=v2;if(!$('rMon').value)$('rMon').value=dayKey(new Date()).slice(0,7)}
+ $('subList').innerHTML=SUB.map(s=>`<span class="b late">${esc(s.name)} ×${s.coef}</span>${me.role==='super'?`<button class="r" data-a="delSub" data-i="${esc(s.name)}">✖</button>`:''} `).join('');
+ $('gList').innerHTML=GR.filter(g=>g.sid===$('gStu').value).map(g=>`<div class="row"><span>${esc(g.sub)} - الفصل ${g.term}: <b>${g.grade}</b></span><button class="r" data-a="delG" data-i="${esc(g.id)}">حذف</button></div>`).join('');
+ $('rView').innerHTML=`<table><tr><th>الترتيب</th><th>التلميذ</th><th>القسم</th><th>المعدل</th><th>الملاحظة</th></tr>${rank().slice(0,500).map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.s.name)}</td><td>${esc(r.s.cls)}</td><td><b>${r.a===null?'-':r.a.toFixed(2)}</b></td><td>${mention(r.a)}</td></tr>`).join('')}</table>`}
+document.addEventListener('gs',renderRes);$('rTerm').onchange=renderRes;
+document.addEventListener('change',e=>{if(e.target.id==='cc')localStorage.setItem('cc',e.target.value.replace(/\D/g,''))});
+function waNum(p){let n=String(p||'').replace(/[^\d+]/g,'');if(n.startsWith('+'))return n.slice(1)||null;n=n.replace(/\D/g,'');if(n.startsWith('00'))return n.slice(2);const cc=localStorage.getItem('cc')||'';if(n.startsWith('0'))return cc?cc+n.slice(1):null;return n||null}
+function renderAbs(){if(!showA){$('dAbs').innerHTML='';return}const sn=curSession().n,sent=JSON.parse(localStorage.getItem('sent')||'{}'),ds=dayKey(new Date());
+ const rows=STU.map(s=>{const l=LOGS.filter(x=>x.pid===s.id&&x.session===sn&&x.type==='IN');return l.length?(l[0].late?{s,k:'late'}:null):{s,k:'abs'}}).filter(Boolean);
+ $('dAbs').innerHTML='<div class="row"><span>رمز الدولة (مثال 213):</span><input id="cc" style="max-width:110px" value="'+esc(localStorage.getItem('cc')||'')+'"></div><p class="note">كل زر يرسل لولي ذلك التلميذ وحده. اضغط بعد أن ينهي المراقبون المسح.</p>'+(rows.slice(0,300).map(r=>`<div class="row"><span>${esc(r.s.name)} - ${esc(r.s.cls)} <span class="b ${r.k==='abs'?'abs':'late'}">${r.k==='abs'?'غائب':'متأخر'}</span></span>${r.k==='abs'?(EXC.has(r.s.id)?'<span class="b late">مبرَّر</span>':`<button class="g" data-a="exc" data-i="${esc(r.s.id)}">تبرير</button>`):''}${r.s.phone&&!(r.k==='abs'&&EXC.has(r.s.id))?`<button class="ok" data-a="wa" data-i="${esc(r.s.id+'|'+r.k)}">${sent[ds+'|'+r.s.id+'|'+r.k+'|'+sn]?'✓ أُرسل - إعادة':'📲 أرسل لوليه'}</button>`:(r.s.phone?'':'<span class="note">لا رقم</span>')}</div>`).join('')||'لا غياب أو تأخر')}
+async function loadAudit(){if(!USERS.length)await loadUsers();const nm=id=>{const u=USERS.find(x=>x.id===id);return u?(u.name||u.email):String(id).slice(0,6)};
+ const r=(await getDocs(query(collection(db,'audit'),orderBy('at','desc'),limit(50)))).docs.map(d=>d.data());
+ $('aList').innerHTML='<table><tr><th>الوقت</th><th>المنفّذ</th><th>الإجراء</th><th>الهدف</th></tr>'+r.map(a=>`<tr><td>${esc(new Date(a.at).toLocaleString('ar'))}</td><td>${esc(nm(a.by))}</td><td>${esc(a.action)}</td><td>${esc(a.target)}</td></tr>`).join('')+'</table>'}
+function renderBr(){$('lateM').value=LATE;$('bList').innerHTML=BR.map(b=>`<div class="row"><b>${esc(b.name)}</b></div>`).join('')||'لا فروع بعد: أضف الفرع الأول'}
+async function loadUsers(){USERS=(await getDocs(collection(db,'users'))).docs.map(d=>({id:d.id,...d.data()}));
+ const bo=sel=>'<option value="">-</option>'+BR.map(b=>`<option value="${esc(b.id)}"${b.id===sel?' selected':''}>${esc(b.name)}</option>`).join('');
+ $('uList').innerHTML=`<table><tr><th>المستخدم</th><th>الدور</th><th>الفرع</th><th>مفعّل</th><th></th></tr>${USERS.map(u=>`<tr id="u_${esc(u.id)}"><td>${esc(u.name)}<br><small>${esc(u.email)}</small></td><td><select class="ro">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}"${k===u.role?' selected':''}>${v}</option>`).join('')}</select></td><td><select class="br">${bo(u.branchId)}</select></td><td><input type="checkbox" class="ac"${u.active?' checked':''}></td><td><button data-a="saveU" data-i="${esc(u.id)}">حفظ</button></td></tr>`).join('')}</table>`}
+async function reauth(){const p=prompt('أدخل كلمة سرك للتأكيد');if(!p)return false;try{await A.reauthenticateWithCredential(auth.currentUser,A.EmailAuthProvider.credential(me.email,p));return true}catch(e){alert('كلمة السر خاطئة');return false}}
+function cards(list,box,info){if(typeof QRCode==='undefined')return alert('مكتبة QR غير محمّلة، اتصل بالإنترنت ثم أعد المحاولة');
+ $(box).innerHTML=list.map(x=>`<div class="qrbox"><small>مجمع مدارس بلوغ المرام</small><br><b>${esc(x.name)}</b><br>${esc(info(x))}<br><canvas data-q="${esc(pay(x.id,x.name,info(x)))}"></canvas><br><small>${esc(x.id)}</small></div>`).join('');
+ $(box).querySelectorAll('canvas').forEach(c=>QRCode.toCanvas(c,c.dataset.q,{width:150,margin:1}))}
+
+/* المسح */
+let qr=null,scanning=false,last={c:'',t:0};
+const out=h=>$('scanOut').innerHTML=h;
+function handleScan(raw){const a=raw.split('|');if(a[0]!=='v1'||!/^(STU|TEA)-/.test(a[1]||'')||!a[2])return out('<b style="color:red">بطاقة غير معروفة</b>');
+ const id=a[1],name=a[2],info=a[3]||'',now=new Date(),sess=curSession(),day=dayKey(now);
+ if(raw===last.c&&now-last.t<3000)return;last={c:raw,t:+now};
+ let st={};try{st=JSON.parse(localStorage.getItem('ms')||'{}')}catch(e){}
+ Object.keys(st).forEach(k=>{if(st[k].d!==day)delete st[k]});const p=st[id];const same=p&&p.s===sess.n;
+ if(same&&now-p.t<300000)return out('⚠️ تم التسجيل قبل قليل');
+ const type=same&&p.ty==='IN'?'OUT':'IN',late=type==='IN'&&(now.getHours()*60+now.getMinutes())>sess.from*60+LATE;
+ st[id]={d:day,s:sess.n,t:+now,ty:type};localStorage.setItem('ms',JSON.stringify(st));
+ addDoc(collection(db,'logs'),{pid:id,name,role:id[0]==='S'?'تلميذ':'أستاذ',info,branchId:me.branchId,session:sess.n,slot:sess.label,type,time:now.toISOString(),day,month:day.slice(0,7),late,by:me.uid}).catch(e=>out('<b style="color:red">تعذر الحفظ: '+esc(MSG(e))+'</b>'));
+ if(navigator.vibrate)navigator.vibrate(120);
+ out(`<h3>${type==='IN'?'✅ دخول':'👋 خروج'} - ${esc(name)}</h3><p>${sess.n} ${sess.label} - ${tm(now)} ${late?'<span class="b late">متأخر</span>':''}</p>`)}
+
+/* الإجراءات */
+const ACT={
+ go:i=>go(i),reload:()=>location.reload(),
+ logout:()=>A.signOut(auth),
+ login:async()=>{try{await A.signInWithEmailAndPassword(auth,$('aMail').value.trim(),$('aPass').value)}catch(e){alert(MSG(e))}},
+ register:async()=>{if($('aName').classList.contains('hidden')){$('aName').classList.remove('hidden');return alert('اكتب اسمك ثم اضغط «إنشاء حساب جديد» مرة أخرى')}
+  const n=$('aName').value.trim();if(n.length<3)return alert('اكتب اسمك الكامل');
+  try{const c=await A.createUserWithEmailAndPassword(auth,$('aMail').value.trim(),$('aPass').value);await setDoc(doc(db,'users',c.user.uid),{email:c.user.email,name:n,role:'pending',branchId:'',active:false,createdAt:new Date().toISOString()});await loadMe(c.user)}catch(e){alert(MSG(e))}},
+ reset:async()=>{const m=$('aMail').value.trim();if(!m)return alert('اكتب بريدك أولا');try{await A.sendPasswordResetEmail(auth,m);alert('أُرسل رابط إعادة التعيين إلى بريدك')}catch(e){alert(MSG(e))}},
+ addBranch:async()=>{const n=$('bName').value.trim();if(!n)return;try{await addDoc(collection(db,'branches'),{name:n});audit('branch.add',n);$('bName').value='';BR=(await getDocs(collection(db,'branches'))).docs.map(d=>({id:d.id,...d.data()}));$('brSel').innerHTML=BR.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('');if(!curB)curB=BR[0].id;renderBr()}catch(e){alert(MSG(e))}},
+ saveU:async i=>{const r=$('u_'+i),role=r.querySelector('.ro').value,bid=r.querySelector('.br').value,act=r.querySelector('.ac').checked,old=USERS.find(x=>x.id===i);
+  if((role==='branch_admin'||role==='monitor')&&!bid)return alert('اختر الفرع لهذا الدور');
+  const was=old.role==='super'&&old.active,will=role==='super'&&act;
+  if(was&&!will&&USERS.filter(x=>x.role==='super'&&x.active).length<2)return alert('لا يمكن إزالة آخر مدير عام. فعّل مديرا عاما آخر أولا');
+  if(was!==will&&!(await reauth()))return;
+  try{await updateDoc(doc(db,'users',i),{role,branchId:role==='super'?'':bid,active:act&&role!=='pending'});audit('user.update',i+' '+role+' '+bid+' '+act);await loadUsers();alert('تم الحفظ')}catch(e){alert(MSG(e))}},
+ addStudent:async()=>{const n=$('sName').value.trim();if(!n||!curB)return;if(STU.length>=1000)return alert('بلغ الفرع الحد الأقصى 1000 تلميذ');
+  const id=uid('STU');try{await setDoc(doc(db,'students',id),{name:n,cls:$('sCls').value.trim()||'-',phone:$('sPhone').value.trim(),parent:$('sPar').value.trim(),branchId:curB});$('sName').value=$('sPhone').value=$('sPar').value='';await loadStu()}catch(e){alert(MSG(e))}},
+ delS:async i=>{if(confirm('حذف التلميذ؟')){try{await deleteDoc(doc(db,'students',i));await loadStu()}catch(e){alert(MSG(e))}}},
+ addTeacher:async()=>{const n=$('tName').value.trim(),br=[...$('tBr').querySelectorAll('input:checked')].map(x=>x.value);if(!n||!br.length)return alert('الاسم وفرع واحد على الأقل');
+  try{await setDoc(doc(db,'teachers',uid('TEA')),{name:n,subj:$('tSubj').value.trim(),phone:$('tPhone').value.trim(),branches:br});$('tName').value=$('tSubj').value=$('tPhone').value='';await loadTea()}catch(e){alert(MSG(e))}},
+ delT:async i=>{if(confirm('حذف الأستاذ؟')){try{await deleteDoc(doc(db,'teachers',i));await loadTea()}catch(e){alert(MSG(e))}}},
+ saveG:async()=>{const sid=$('gStu').value,sub=$('gSub').value,term=+$('gTerm').value,g=parseFloat($('gVal').value);if(!sid||!sub||isNaN(g)||g<0||g>20)return alert('العلامة يجب أن تكون بين 0 و 20');
+  try{await setDoc(doc(db,'grades',sid+'_'+sub.replace(/[\/\s]/g,'_')+'_'+term),{sid,sub,term,grade:g,branchId:curB});$('gVal').value='';await loadGrades()}catch(e){alert(MSG(e))}},
+ delG:async i=>{try{await deleteDoc(doc(db,'grades',i));await loadGrades()}catch(e){alert(MSG(e))}},
+ addSub:async()=>{const n=$('subN').value.trim(),c=parseFloat($('subC').value)||1;if(!n||SUB.some(x=>x.name===n))return alert('اسم فارغ أو مادة موجودة');const l=[...SUB,{name:n,coef:c}];try{await setDoc(doc(db,'config','subjects'),{list:l});SUB=l;$('subN').value='';renderRes()}catch(e){alert(MSG(e))}},
+ delSub:async i=>{if(!confirm('حذف المادة؟'))return;const l=SUB.filter(x=>x.name!==i);try{await setDoc(doc(db,'config','subjects'),{list:l});SUB=l;renderRes()}catch(e){alert(MSG(e))}},
+ csv:()=>{const rows=[['الترتيب','التلميذ','القسم','المعدل','الملاحظة']].concat(rank().map((r,i)=>[i+1,r.s.name,r.s.cls,r.a===null?'':r.a.toFixed(2),mention(r.a)]));const b=new Blob(['\ufeff'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='results-'+dayKey(new Date())+'.csv';a.click()},
+ showAbs:async()=>{showA=!showA;if(showA){if(!STU.length)await loadStu();try{EXC=new Set((await getDocs(query(collection(db,'excuses'),where('branchId','==',curB),where('day','==',dayKey(new Date()))))).docs.map(d=>d.data().sid))}catch(e){}}renderAbs()},
+ exc:i=>{const day=dayKey(new Date());setDoc(doc(db,'excuses',day+'_'+i),{sid:i,day,branchId:curB,by:me.uid}).then(()=>{EXC.add(i);renderAbs()}).catch(e=>alert(MSG(e)))},
+ saveLate:async()=>{const n=parseInt($('lateM').value);if(isNaN(n)||n<0||n>60)return alert('بين 0 و 60 دقيقة');try{await setDoc(doc(db,'config','settings'),{late:n});LATE=n;audit('settings.late',n);alert('تم الحفظ')}catch(e){alert(MSG(e))}},
+ editS:i=>{const s=STU.find(x=>x.id===i),n=prompt('الاسم',s.name);if(n===null)return;const c=prompt('القسم',s.cls),p=prompt('هاتف الولي',s.phone||'');updateDoc(doc(db,'students',i),{name:n.trim()||s.name,cls:(c||s.cls).trim(),phone:p===null?(s.phone||''):p.trim()}).then(loadStu).catch(e=>alert(MSG(e)))},
+ editT:i=>{const t=TEA.find(x=>x.id===i),n=prompt('الاسم',t.name);if(n===null)return;const m=prompt('المادة',t.subj||''),p=prompt('الهاتف',t.phone||'');updateDoc(doc(db,'teachers',i),{name:n.trim()||t.name,subj:m===null?(t.subj||''):m.trim(),phone:p===null?(t.phone||''):p.trim()}).then(loadTea).catch(e=>alert(MSG(e)))},
+ backup:async()=>{try{const g=(await getDocs(query(collection(db,'grades'),where('branchId','==',curB)))).docs.map(d=>d.data());dlf('backup-'+curB+'-'+dayKey(new Date())+'.json',JSON.stringify({at:new Date().toISOString(),branch:BR.find(b=>b.id===curB)||null,students:STU,grades:g,teachers:me.role==='super'?TEA:[],subjects:SUB}),'application/json')}catch(e){alert(MSG(e))}},
+ attRep:async()=>{const c=$('rCls').value,m=$('rMon').value;if(!c||!m)return alert('اختر القسم والشهر');
+  try{const L=(await getDocs(query(collection(db,'logs'),where('branchId','==',curB),where('month','==',m),where('info','==',c)))).docs.map(d=>d.data()).filter(l=>l.role==='تلميذ');
+  const days=new Set(L.map(l=>l.day)),rows=[['التلميذ','القسم','أيام الدراسة','أيام الحضور','أيام الغياب','مرات التأخر']];
+  STU.filter(x=>x.cls===c).forEach(x=>{const ins=L.filter(l=>l.pid===x.id&&l.type==='IN'),pd=new Set(ins.map(l=>l.day)).size;rows.push([x.name,c,days.size,pd,Math.max(0,days.size-pd),ins.filter(l=>l.late).length])});
+  dlf('attendance-'+c+'-'+m+'.csv','\ufeff'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n'),'text/csv;charset=utf-8')}catch(e){alert(MSG(e))}},
+ wa:i=>{const[id,k]=i.split('|'),s=STU.find(x=>x.id===id);if(!s)return;const n=waNum(s.phone);if(!n)return alert('رقم الولي ناقص: اكتب رمز الدولة أو صحّح الرقم');const sess=curSession(),day=dayKey(new Date());
+  const msg='السلام عليكم، نُعلمكم أن التلميذ(ة) '+s.name+(k==='abs'?' لم يحضر ':' حضر متأخرًا في ')+sess.n+' ('+sess.label+') بتاريخ '+day+'.\nمجمع مدارس بلوغ المرام';
+  const sent=JSON.parse(localStorage.getItem('sent')||'{}');sent[day+'|'+id+'|'+k+'|'+sess.n]=1;localStorage.setItem('sent',JSON.stringify(sent));window.open('https://wa.me/'+n+'?text='+encodeURIComponent(msg),'_blank');renderAbs()},
+ cardsS:()=>cards(STU,'sCards',x=>x.cls),cardsT:()=>cards(TEA,'tCards',x=>x.subj),
+ startScan:async()=>{if(scanning)return;if(typeof Html5Qrcode==='undefined')return alert('مكتبة الماسح غير محمّلة، اتصل بالإنترنت ثم أعد المحاولة');try{qr=new Html5Qrcode('reader');await qr.start({facingMode:'environment'},{fps:10,qrbox:250},handleScan,()=>{});scanning=true}catch(e){alert('تعذر تشغيل الكاميرا: اسمح بالوصول إليها (يلزم HTTPS)')}},
+ stopScan:async()=>{if(qr&&scanning){try{await qr.stop()}catch(e){}scanning=false}}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&ACT[b.dataset.a])ACT[b.dataset.a](b.dataset.i)});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

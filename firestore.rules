@@ -1,0 +1,59 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signed() { return request.auth != null; }
+    function me() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
+    function active() { return signed() && exists(/databases/$(db)/documents/users/$(request.auth.uid)) && me().active == true; }
+    function isSuper() { return active() && me().role == 'super'; }
+    function isBA(b) { return active() && me().role == 'branch_admin' && me().branchId == b; }
+    function isMon(b) { return active() && me().role == 'monitor' && me().branchId == b; }
+
+    match /users/{id} {
+      allow read: if signed() && (request.auth.uid == id || isSuper());
+      // التسجيل الذاتي: دائما بدور pending وغير مفعّل
+      allow create: if signed() && request.auth.uid == id
+        && request.resource.data.role == 'pending' && request.resource.data.active == false
+        && request.resource.data.keys().hasOnly(['email','name','role','branchId','active','createdAt']);
+      allow update, delete: if isSuper();
+    }
+    match /branches/{id} {
+      allow read: if active();
+      allow write: if isSuper();
+    }
+    match /students/{id} {
+      allow read: if isSuper() || isBA(resource.data.branchId);
+      allow create: if isSuper() || isBA(request.resource.data.branchId);
+      allow update: if isSuper() || (isBA(resource.data.branchId) && request.resource.data.branchId == resource.data.branchId);
+      allow delete: if isSuper() || isBA(resource.data.branchId);
+    }
+    match /teachers/{id} {
+      allow read: if isSuper() || (active() && me().role == 'branch_admin' && me().branchId in resource.data.branches);
+      allow write: if isSuper();
+    }
+    match /logs/{id} {
+      allow create: if (isMon(request.resource.data.branchId) || isBA(request.resource.data.branchId) || isSuper())
+        && request.resource.data.by == request.auth.uid;
+      allow read: if isSuper() || isBA(resource.data.branchId);
+      allow update, delete: if isSuper();
+    }
+    match /grades/{id} {
+      allow read: if isSuper() || isBA(resource.data.branchId);
+      allow create: if isSuper() || isBA(request.resource.data.branchId);
+      allow update: if isSuper() || (isBA(resource.data.branchId) && request.resource.data.branchId == resource.data.branchId);
+      allow delete: if isSuper() || isBA(resource.data.branchId);
+    }
+    match /config/{id} {
+      allow read: if active();
+      allow write: if isSuper();
+    }
+    match /excuses/{id} {
+      allow read: if isSuper() || isBA(resource.data.branchId);
+      allow create, update: if isSuper() || isBA(request.resource.data.branchId);
+      allow delete: if isSuper() || isBA(resource.data.branchId);
+    }
+    match /audit/{id} {
+      allow create: if active() && request.resource.data.by == request.auth.uid;
+      allow read: if isSuper();
+    }
+  }
+}
